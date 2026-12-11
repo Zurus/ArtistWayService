@@ -13,8 +13,13 @@
 openapi: 3.0.3
 info:
   title: КиноНить API
-  version: 1.0.0
+  version: 1.1.0
   description: |
+    Пара = два актёра + путь между ними (d = число работ на пути).
+    Курируемые подборки (v1.1, Q17): GET /collections — каталог
+    коллекций TMDB (все) и курируемых списков (шорт-лист);
+    GET /pair?collection_id=… — пара и путь только внутри подборки
+    (тот же механизм подграфа, что countries/genres/years).
     Пара = два актёра + путь между ними (d = число работ на пути).
     Портреты: GET /media/person/{id} (self-hosted, Wikimedia Commons;
     404 — клиент рисует аватар-инициалы).
@@ -65,6 +70,15 @@ paths:
           in: query
           description: "Период выхода: от-до (1990-1999) или один год"
           schema: { type: string, example: "1990-1999" }
+        - name: collection_id
+          in: query
+          description: >
+            Курируемая подборка (v1.1, Q17): коллекция TMDB или
+            курируемый список (ID — из GET /collections). Пара и путь
+            только внутри подборки; альтернатива preset/countries/
+            genres/years. Неизвестная — 400; подборка мала для пары —
+            404 no_pair (валидно).
+          schema: { type: string, example: "1130" }
         - name: path
           in: query
           description: soft — критерий выбирает концы, путь любой; strict — путь только внутри подграфа (критерия)
@@ -258,6 +272,86 @@ paths:
                   - { id: nineties, name: "90-е", description: null }
         "503":
           $ref: "#/components/responses/Unavailable"
+  /collections:
+    get:
+      operationId: listCollections
+      summary: Каталог курируемых подборок (v1.1, Q17)
+      parameters:
+        - name: kind
+          in: query
+          description: collection — коллекция TMDB (франшиза); list — курируемый список (шорт-лист)
+          schema: { type: string, enum: [collection, list] }
+        - name: search
+          in: query
+          description: Частичное совпадение названия
+          schema: { type: string, example: "советское" }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20, maximum: 50 }
+      responses:
+        "200":
+          description: Каталог
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionList"
+              example:
+                collections:
+                  - { id: "1130", kind: collection, name: "Marvel Cinematic Universe", description: null, title_count: 33, poster: "/loEXMv7p2aClXhQeWfEjvQpEYQ.jpg" }
+                  - { id: "top-250-kin", kind: list, name: "Топ-250", description: null, title_count: 250, poster: null }
+                total: 2
+                page: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /collections/{collectionId}:
+    get:
+      operationId: getCollection
+      summary: Работы внутри курируемой подборки (v1.1, Q17)
+      parameters:
+        - name: collectionId
+          in: path
+          required: true
+          schema: { type: string, description: "ID коллекции (число) или списка (slug/uuid) из каталога" }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20, maximum: 50 }
+      responses:
+        "200":
+          description: Подборка (работы, пагинация)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionDetail"
+              example:
+                id: "top-250-kin"
+                kind: list
+                name: "Топ-250"
+                description: null
+                titles:
+                  - { id: 155, media_type: movie, title: "The Shawshank Redemption", year: 1994, poster: "/q6y0Go1tsGEsmtFryDOJo3dEmqu.jpg", vote_average: 8.7 }
+                total: 250
+                page: 1
+        "404":
+          description: Подборка не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example: { error: not_found }
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
 components:
   parameters:
     PersonIdPath:
@@ -293,7 +387,7 @@ components:
       required: [status, version]
       properties:
         status: { type: string, example: ok }
-        version: { type: string, example: "1.0.0" }
+        version: { type: string, example: "1.1.0" }
     PersonRef:
       type: object
       required: [id, name]
@@ -422,6 +516,58 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Preset"
+    CollectionItem:
+      type: object
+      description: Подборка (v1.1, Q17)
+      required: [id, kind, name, title_count]
+      properties:
+        id: { type: string, example: "1130", description: "ID коллекции (число) или списка (slug/uuid)" }
+        kind: { type: string, enum: [collection, list] }
+        name: { type: string, example: "Marvel Cinematic Universe" }
+        description: { type: string, nullable: true }
+        title_count: { type: integer, example: 33 }
+        poster:
+          type: string
+          nullable: true
+          description: Путь постера на CDN TMDB (у списков — null)
+    CollectionList:
+      type: object
+      required: [collections, total, page]
+      properties:
+        collections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionItem"
+        total: { type: integer }
+        page: { type: integer }
+    TitleBrief:
+      type: object
+      description: Работа в подборке (v1.1, Q17)
+      required: [id, media_type, title]
+      properties:
+        id: { type: integer, example: 155 }
+        media_type: { type: string, enum: [movie, tv] }
+        title: { type: string, example: "The Shawshank Redemption" }
+        year: { type: integer, nullable: true, example: 1994 }
+        poster:
+          type: string
+          nullable: true
+          description: Путь на CDN TMDB
+        vote_average: { type: number, nullable: true, example: 8.7 }
+    CollectionDetail:
+      type: object
+      required: [id, kind, name, titles, total, page]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [collection, list] }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        titles:
+          type: array
+          items:
+            $ref: "#/components/schemas/TitleBrief"
+        total: { type: integer }
+        page: { type: integer }
     Error:
       type: object
       required: [error]
