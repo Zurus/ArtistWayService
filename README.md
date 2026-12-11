@@ -17,9 +17,14 @@
   приложения (коммит в обоих) → заметка в discuss.
 - **Формат банка/пула 117**: `docs/bank_spec.md`; паритет-фикстура
   (банк): `fixtures/pairs_bank_v1.json`.
-- **Механика D10** (база ETL-краулера: ретраи, 429-бэкофф, кэш,
-  чекпоинты): `tools/generate_pair_bank.py`. Стартовый пул:
-  `tools/start_pool_130.csv` (пул 117 — см. bank_spec.md).
+- **Фикстуры** (данные, не код): стартовый пул
+  `tools/start_pool_130.csv` (пул 117 — см. bank_spec.md),
+  паритет-банк `fixtures/pairs_bank_v1.json` (проверка движка пар,
+  B3), реальные ответы TMDB `fixtures/tmdb_responses/` (оффлайн-тесты
+  схемы/лоадера, B1/B2b).
+- **Важно:** старый скрипт `generate_pair_bank.py` (app-репо) —
+  @deprecated, НЕ основа ETL; bulk-краулер пишется с нуля по спеке §3
+  (решение Q16).
 - **Секреты**: `tools/.env` (не в git; шаблон `tools/.env.example`) —
   `TMDB_API_KEY` + параметры Postgres.
 - **Временные файлы** (не в git): `data/crawl/` (JSONL bulk-краула),
