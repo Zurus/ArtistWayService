@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Секреты (см. tools/.env.example; .env в git не коммитится)
+tools/.env
+.env
+
+# Временные файлы: чекпоинты, JSONL-файлы bulk-краула (15–25 ГБ),
+# скачанные медиа (posters/, commons/)
+data/
+media/

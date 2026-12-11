@@ -1,0 +1,431 @@
+# «КиноНить» API — контракт между Android-приложением (сессия А)
+# и сервисом пар (сессия Б). ЕДИНЫЙ ИСТОЧНИК ПРАВДЫ для обеих сессий.
+# Владелец (с 2026-12-11) — этот файл (сервисный репо
+# D:/study/ArtistWayService). Зеркало: D:/study/ArtistWay/api/openapi/v1.yaml;
+# после правки здесь — синхронизировать в репо приложения (коммит в обоих)
+# + заметка в docs/backend_spec_discuss.md.
+#
+# Правила:
+# - изменения безломающих — тот же файл/версия; ломающие — v2 в URL-пути.
+# - верификация: openapi-spec-validator (CI), паритет-тест
+#   `app.openapi() == этот файл` (фаза 4), Schemathesis на живой сервер.
+# - Kotlin-клиент для приложения: openapi-generator (retrofit).
+openapi: 3.0.3
+info:
+  title: КиноНить API
+  version: 1.0.0
+  description: |
+    Пара = два актёра + путь между ними (d = число работ на пути).
+    Портреты: GET /media/person/{id} (self-hosted, Wikimedia Commons;
+    404 — клиент рисует аватар-инициалы).
+    Постеры: dev-этап (TD2) — основной у клиента наш
+    GET /media/title/{id} (self-hosted, без VPN); фолбэк — прямой CDN
+    по пути поля `poster` (https://image.tmdb.org/t/p/w500{poster}),
+    затем сгенерированная карточка. Релизный этап — решается в фазе 6
+    (TD2): re-hosting байтов TMDB в релизе не остаётся (ToS).
+    Без авторизации: сервис stateless, дедупликация через device_id +
+    exclude. Атрибуция TMDB — в приложении (ToS), не в сервисе.
+    Примеры — фикстуры (приблизительные данные).
+servers:
+  - url: /api/v1
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Liveness
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /pair:
+    get:
+      operationId: getPair
+      summary: Новая пара (основной режим)
+      parameters:
+        - name: d
+          in: query
+          description: Глубина пути (число работ между актёрами)
+          schema: { type: integer, enum: [2, 3], default: 2 }
+        - name: preset
+          in: query
+          description: Именованный набор критериев (конфиг; список — GET /presets). Неизвестный пресет → 400.
+          schema: { type: string, example: classic }
+        - name: countries
+          in: query
+          description: "ISO-коды стран, через запятую (альтернатива preset)"
+          schema: { type: string, example: "RU,KZ,UA,BY,GE,AZ,AM,MD" }
+        - name: genres
+          in: query
+          description: "ID жанров TMDB, через запятую (28 — боевик, 53 — триллер...)"
+          schema: { type: string, example: "28" }
+        - name: years
+          in: query
+          description: "Период выхода: от-до (1990-1999) или один год"
+          schema: { type: string, example: "1990-1999" }
+        - name: path
+          in: query
+          description: soft — критерий выбирает концы, путь любой; strict — путь только внутри подграфа (критерия)
+          schema: { type: string, enum: [soft, strict], default: soft }
+        - name: gender
+          in: query
+          description: "Пол конца B: 1 — мужской, 2 — женский (не задан — любой)"
+          schema: { type: integer, enum: [1, 2] }
+        - name: device_id
+          in: query
+          description: Устройство (UUID) для дедупликации сыгранных пар
+          schema: { type: string }
+        - name: exclude
+          in: query
+          description: ID персон, которые не должны быть концами (сыграно), через запятую
+          schema: { type: string, example: "819,2283" }
+      responses:
+        "200":
+          description: Пара найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairResponse"
+              example:
+                pair:
+                  a: { id: 819, name: "Meryl Streep", portrait: /media/person/819 }
+                  b: { id: 2283, name: "Stanley Tucci", portrait: /media/person/2283 }
+                  d: 2
+                  path:
+                    - type: title
+                      title:
+                        id: 8080
+                        media_type: movie
+                        title: "The Devil Wears Prada"
+                        year: 2006
+                        poster: /hZkgoNRTfU9qIdBCG2y02MtkvBn.jpg
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: Пары нет на запрошенной глубине
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: no_pair
+                hint: "На d=2 пар нет — попробуйте d=3 или расширьте фильтры"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /person/{personId}/next:
+    get:
+      operationId: getNext
+      summary: Кандидаты следующего хода (свободный режим)
+      parameters:
+        - $ref: "#/components/parameters/PersonIdPath"
+        - name: exclude
+          in: query
+          description: ID персон, не включать в кандидаты
+          schema: { type: string }
+      responses:
+        "200":
+          description: Кандидаты (актёры с общей работой)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextResponse"
+        "404":
+          description: Персона не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example: { error: not_found }
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /person/{personId}:
+    get:
+      operationId: getPerson
+      summary: Детали персоны
+      parameters:
+        - $ref: "#/components/parameters/PersonIdPath"
+      responses:
+        "200":
+          description: Персона
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonInfo"
+        "404":
+          description: Персона не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example: { error: not_found }
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /title/{titleId}:
+    get:
+      operationId: getTitle
+      summary: Детали работы (фильм или сериал)
+      parameters:
+        - name: titleId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: media_type
+          in: query
+          required: true
+          schema: { type: string, enum: [movie, tv] }
+      responses:
+        "200":
+          description: Работа
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TitleInfo"
+        "404":
+          description: Работа не найдена
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example: { error: not_found }
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /media/person/{personId}:
+    get:
+      operationId: getPortrait
+      summary: Портрет актёра (self-hosted, Commons; B4)
+      parameters:
+        - $ref: "#/components/parameters/PersonIdPath"
+      responses:
+        "200":
+          description: Портрет
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        "404":
+          description: Портрета нет — клиент рисует аватар-инициалы
+  /media/title/{titleId}:
+    get:
+      operationId: getPoster
+      summary: Постер работы (self-hosted; dev-этап — TD2)
+      parameters:
+        - name: titleId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: media_type
+          in: query
+          required: true
+          schema: { type: string, enum: [movie, tv] }
+      responses:
+        "200":
+          description: Постер
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "404":
+          description: >
+            Постера нет — фолбэк клиента: прямой CDN по пути `poster`,
+            затем сгенерированная карточка
+  /presets:
+    get:
+      operationId: listPresets
+      summary: Доступные пресеты подборок (экран «Подборки»)
+      responses:
+        "200":
+          description: Список пресетов
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresetList"
+              example:
+                presets:
+                  - { id: classic, name: "Классика", description: "Знаменитые актёры" }
+                  - { id: soviet, name: "Советское кино", description: null }
+                  - { id: asia, name: "Азия", description: null }
+                  - { id: action, name: "Боевики", description: null }
+                  - { id: nineties, name: "90-е", description: null }
+        "503":
+          $ref: "#/components/responses/Unavailable"
+components:
+  parameters:
+    PersonIdPath:
+      name: personId
+      in: path
+      required: true
+      schema: { type: integer }
+  responses:
+    BadRequest:
+      description: Неверные параметры / неизвестный пресет
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example: { error: bad_request, hint: "Неизвестный пресет 'xxx'" }
+    RateLimited:
+      description: Превышен лимит запросов
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example: { error: rate_limited, retry_after: 30 }
+    Unavailable:
+      description: Сервис/БД недоступен
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example: { error: unavailable }
+  schemas:
+    Health:
+      type: object
+      required: [status, version]
+      properties:
+        status: { type: string, example: ok }
+        version: { type: string, example: "1.0.0" }
+    PersonRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, example: 2283 }
+        name: { type: string, example: "Stanley Tucci" }
+        portrait:
+          type: string
+          nullable: true
+          description: Относительный путь портрета (GET {portrait}); null — нет портрета, аватар-инициалы
+          example: /media/person/2283
+    TitleRef:
+      type: object
+      required: [id, media_type, title]
+      properties:
+        id: { type: integer, example: 8080 }
+        media_type: { type: string, enum: [movie, tv] }
+        title: { type: string, example: "The Devil Wears Prada" }
+        year:
+          type: integer
+          nullable: true
+          description: release_date (фильмы) / first_air_date (сериалы)
+        poster:
+          type: string
+          nullable: true
+          description: Путь на CDN TMDB — клиент дописывает https://image.tmdb.org/t/p/w500
+    PathElement:
+      description: Шаг пути. Путь чередуется и начинается/заканчивается title; концы a/b в path не входят
+      oneOf:
+        - type: object
+          required: [type, title]
+          properties:
+            type: { type: string, enum: [title] }
+            title:
+              $ref: "#/components/schemas/TitleRef"
+        - type: object
+          required: [type, person]
+          properties:
+            type: { type: string, enum: [person] }
+            person:
+              $ref: "#/components/schemas/PersonRef"
+    Pair:
+      type: object
+      required: [a, b, d, path]
+      properties:
+        a:
+          $ref: "#/components/schemas/PersonRef"
+        b:
+          $ref: "#/components/schemas/PersonRef"
+        d: { type: integer, enum: [2, 3] }
+        path:
+          type: array
+          description: d=2 → [title]; d=3 → [title, person, title]
+          items:
+            $ref: "#/components/schemas/PathElement"
+    PairResponse:
+      type: object
+      required: [pair]
+      properties:
+        pair:
+          $ref: "#/components/schemas/Pair"
+    NextCandidate:
+      type: object
+      required: [person, via]
+      properties:
+        person:
+          $ref: "#/components/schemas/PersonRef"
+        via:
+          $ref: "#/components/schemas/TitleRef"
+    NextResponse:
+      type: object
+      required: [candidates]
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/NextCandidate"
+    PersonInfo:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, example: 2283 }
+        name: { type: string, example: "Stanley Tucci" }
+        also_known_as:
+          type: array
+          items: { type: string }
+        gender: { type: integer, enum: [0, 1, 2], description: "0 — неизвестен" }
+        birthday: { type: string, nullable: true, example: "1960-11-11" }
+        place_of_birth: { type: string, nullable: true }
+        known_for_department: { type: string, nullable: true, example: Acting }
+        portrait: { type: string, nullable: true }
+    TitleInfo:
+      type: object
+      required: [id, media_type, title]
+      properties:
+        id: { type: integer }
+        media_type: { type: string, enum: [movie, tv] }
+        title: { type: string }
+        original_title: { type: string, nullable: true }
+        year: { type: integer, nullable: true }
+        poster: { type: string, nullable: true }
+        backdrop: { type: string, nullable: true }
+        genres:
+          type: array
+          items: { type: string }
+        countries:
+          type: array
+          description: ISO-коды
+          items: { type: string }
+        overview: { type: string, nullable: true }
+        vote_average: { type: number, nullable: true }
+        runtime: { type: integer, nullable: true, description: "Минуты (фильмы)" }
+        status: { type: string, nullable: true }
+    Preset:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, example: soviet }
+        name: { type: string, example: "Советское кино" }
+        description: { type: string, nullable: true }
+    PresetList:
+      type: object
+      required: [presets]
+      properties:
+        presets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Preset"
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: no_pair }
+        hint: { type: string, nullable: true }
+        retry_after: { type: integer, nullable: true, description: "Секунды (429)" }
