@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
+                      https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <!--
+    Проектные настройки Maven для этого репо.
+
+    ПРАВИЛО: все команды сборки включают `-s .mvn/settings.xml`, например:
+      ./mvnw -s .mvn/settings.xml -pl etl package
+      ./mvnw -s .mvn/settings.xml test
+
+    Почему:
+    1. Глобальный ~/.m2/settings.xml этой машины зеркалит ВСЕ репозитории
+       (<mirrorOf>*) на корпоративный Nexus (10.7.200.14), недоступный из
+       домашней сети. `-s` подменяет его этим файлом (без секретов).
+    2. repo.maven.apache.org (стандартный центр) из домашней сети не
+       отвечает; repo1.maven.org — основной хост Maven Central, доступен.
+    3. `.mvn/maven.config` НЕ используется: в Maven 3.9.x он криво резолвит
+       относительный путь в `-s` (баг воспроизведён на 3.9.7 и 3.9.16 —
+       путь получает ведущий пробел).
+
+    Не содержит секретов; коммитится; работает на любой машине.
+  -->
+  <mirrors>
+    <mirror>
+      <id>central-repo1</id>
+      <name>Maven Central (repo1.maven.org)</name>
+      <url>https://repo1.maven.org/maven2</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>

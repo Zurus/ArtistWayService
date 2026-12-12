@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  «КиноНить» бэкенд-сервис — корневой POM (Q19/Q20: Java 21 + Maven, multi-module).
+  Модули: etl/ (CrawlTmdb/ValidateCrawl/LoadCrawl, B2/B2b/B2c),
+          server/ (API по api/openapi/v1.yaml, B4; Spring Boot 3).
+  Сборка: ./mvnw -q package  (wrapper; пользователю нужен только JDK 21).
+  ETL для пользователя: java -jar etl\target\etl.jar <подкоманда> [аргументы].
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.kinonit</groupId>
+  <artifactId>kinonit-service</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>kinonit-service</name>
+  <description>Бэкенд «КиноНить»: TMDB-краул (ETL) → Postgres → API (Spring Boot)</description>
+
+  <modules>
+    <module>etl</module>
+    <module>server</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+    <jackson.version>2.18.2</jackson.version>
+    <postgresql.version>42.7.7</postgresql.version>
+    <junit.version>5.11.4</junit.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+        <version>${postgresql.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.junit.jupiter</groupId>
+        <artifactId>junit-jupiter</artifactId>
+        <version>${junit.version}</version>
+        <scope>test</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <!--
+    Страхование на «чистых» машинах (без -s .mvn/settings.xml): если
+    repo.maven.apache.org недоступен, а repo1.maven.org — доступен (случай
+    домашней сети этого ПК), центр берётся с repo1. На этой машине
+    обязательно использовать `-s .mvn/settings.xml` — глобальные settings
+    зеркалят всё на корпоративный Nexus (см. .mvn/settings.xml).
+  -->
+  <repositories>
+    <repository>
+      <id>central</id>
+      <name>Maven Central (repo1)</name>
+      <url>https://repo1.maven.org/maven2</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+  </repositories>
+  <pluginRepositories>
+    <pluginRepository>
+      <id>central</id>
+      <name>Maven Central (repo1) plugins</name>
+      <url>https://repo1.maven.org/maven2</url>
+      <releases><enabled>true</enabled></releases>
+      <snapshots><enabled>false</enabled></snapshots>
+    </pluginRepository>
+  </pluginRepositories>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>3.13.0</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>3.2.5</version>
+        </plugin>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-shade-plugin</artifactId>
+          <version>3.6.0</version>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>
