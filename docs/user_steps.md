@@ -35,8 +35,8 @@ docker run -d --name kinonit-pg -e POSTGRES_DB=kinonit -e POSTGRES_USER=kinonit 
 1. Включить VPN.
 2. Терминал в корне `D:/study/ArtistWayService`.
 3. Выполнить команду, которую даст сессия Б (будет вида
-   `gradle :etl:run --args=…` или `java -jar etl\build\libs\etl.jar
-   <аргументы>`; Q19 — сервис на Java 21). Скрипт работает сам,
+   `java -jar etl\target\etl.jar <аргументы>`; Q19/Q20 — Java 21 +
+   Maven). Скрипт работает сам,
    прогресс пишет в `data/crawl/`.
 4. Через 1–2 часа написать сессии Б: «mid-bulk-чек» — она проверит
    частичный файл и скажет: продолжать / что сломано (Q18).

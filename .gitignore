@@ -1,10 +1,7 @@
-# Java / Gradle (Q19: сервис — Java 21 + Spring Boot)
-.gradle/
-build/
-out/
+# Java / Maven (Q19: сервис — Java 21 + Spring Boot; Q20: сборщик Maven)
+target/
 *.class
 *.jar
-!gradle/wrapper/*.jar
 
 # IDE
 .idea/

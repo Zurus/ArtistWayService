@@ -25,7 +25,7 @@
 ## Окружение
 
 - Репозиторий: `D:/study/ArtistWayService` (сервисный), ветка main.
-  JDK 21 + Gradle, git. Репо приложения `D:/study/ArtistWay` — только для
+  JDK 21 + Maven (wrapper `mvnw`, Q20), git. Репо приложения `D:/study/ArtistWay` — только для
   чтения (справка: `docs/debugging.md` — история сессии А, D8–D21).
 - Postgres локально — **создаёт пользователь** (способ на его
   усмотрение: нативная установка Windows / Docker / WSL; сессия Б
@@ -84,7 +84,8 @@
   частичному файлу → resume). VPS — только когда все зелёные.
 - **Q19 (2026-12-11): язык сервиса — Java 21 + Spring Boot**
   (решение пользователя; ранее FastAPI/Python). Структура: `etl/`
-  (CrawlTmdb/ValidateCrawl/LoadCrawl, `gradle :etl:run`), `server/`
+  (CrawlTmdb/ValidateCrawl/LoadCrawl; Q20 — сборка Maven, запуск
+  `java -jar etl\target\etl.jar …`), `server/`
   (Spring Boot 3, SpringDoc-паритет vs `api/openapi/v1.yaml`);
   контракт, схема v1.3, план B0–B6 — без изменений.
 - За пользователем (не блокирует B0–B4): тест достижимости
@@ -109,7 +110,7 @@
 (credits, person) вставляются в cast/persons/titles.*
 
 ### B2. Краулер: TMDB → JSONL-файл — ⬜
-Модуль `etl/` (Gradle, Java 21; **новый код, с нуля**; поведение
+Модуль `etl/` (Maven, Java 21; **новый код, с нуля**; поведение
 TMDB-клиента — спека §3; старый `generate_pair_bank.py` — удалён из app-репо 2026-12-11 (git-история) — не основа, Q16; Q19 — сервис на Java), sink → **промежуточный JSONL-файл на ПК** (не сразу
 в БД; Q14, 2026-12-11). Формат: по одной JSON-строке на ответ TMDB
 `{type, endpoint, tmdb_id, media_type, fetched_at, payload}`
@@ -253,7 +254,8 @@ Debian 12 + Docker; Postgres на VPS; схема + данные — из фай
 - api/openapi/v1.yaml — контракт v1.1 (единственный источник для API).
 
 Ключевые факты (чтобы не уходить в сторону):
-- Язык — **Java 21 + Spring Boot 3, Gradle** (Q19). Структура: `etl/`
+- Язык — **Java 21 + Spring Boot 3, Maven** (Q19/Q20; Maven wrapper
+  `mvnw` — в репо, ставить Maven не нужно). Структура: `etl/`
   (CrawlTmdb/ValidateCrawl/LoadCrawl — три main-класса), `server/` (API
   по контракту), `server/migrations/` (SQL).
 - Данные: краулер → JSONL-файл в `data/crawl/` → проверка → лоадер в
@@ -265,7 +267,7 @@ Debian 12 + Docker; Postgres на VPS; схема + данные — из фай
   мин → dev-подмножество (пул 117) → mid-bulk-чек после 1–2 ч полного
   bulk.
 - Долгие прогоны (часы) запускает пользователь в своём терминале —
-  давай точную команду (gradle :etl:run --args=… / java -jar …).
+  давай точную команду (например `java -jar etl\target\etl.jar <аргументы>`).
 - Репо приложения D:/study/ArtistWay — только для чтения (справка).
 
 Твой цикл:

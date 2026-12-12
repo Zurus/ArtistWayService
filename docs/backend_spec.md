@@ -425,6 +425,11 @@ person/{id}) — использовать в selftest'ах ETL/API.
   API — `server/` (Spring Boot 3); паритет-тест — SpringDoc
   (`/v3/api-docs` vs YAML), Schemathesis без изменений; Docker —
   image только для `server/`.
+- 2026-12-11: **Q20 в discuss: сборщик — Maven** (вместо Gradle, по
+  решению пользователя). Multi-module: `pom.xml` + `etl/` + `server/`;
+  Maven wrapper `mvnw` в репо (пользователю — только JDK 21); запуск
+  ETL: `java -jar etl\target\etl.jar <аргументы>`; Docker —
+  multi-stage maven:3.9-eclipse-temurin-21.
 - 2026-12-08: **Q11 в discuss: переходный банк не нужен.** Банк не
   поддерживается (не восстанавливается, не перегенерируется); план
   без него: bulk TMDB (ПК, B1) → Postgres → пары SQL-запросом (фазы

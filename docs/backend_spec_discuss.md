@@ -665,4 +665,23 @@ Schemathesis (черной ящик, без изменений) + паритет
 **Действия:** спека §2/§3/§5/§10; задачи B2/B2b/B2c/B4 и «Окружение»
 в backend_debugging.md; README; user_steps.md; зеркала в app-репо.
 
+### Q20 (2026-12-11): Сборщик — Maven (вместо Gradle)
+
+**Пользователь (2026-12-11).** «А почему gradle? пусть будет maven».
+
+**Решение (зафиксировано).**
+1. **Maven** (multi-module): родительский `pom.xml` + модули `etl/`
+   и `server/` (Spring Boot 3: starter-web + springdoc-openapi).
+2. **Maven wrapper** (`mvnw`) — в репо (задача при создании каркаса
+   в B2): пользователю ставить Maven не нужно; достаточно JDK 21.
+3. Запуск ETL для пользователя — простейшая форма:
+   `java -jar etl\target\etl.jar <аргументы>` (сборка: `mvnw -q -pl etl
+   package`). Точную команду даёт сессия Б.
+4. Docker (B5): multi-stage на `maven:3.9-eclipse-temurin-21` +
+   `eclipse-temurin:21-jre`, image только для `server/` (как в Q19).
+5. `.gitignore` — `target/` (Gradle-раздел удалён).
+
+**Действия:** окружение/B2/промпт в backend_debugging.md, history спеки,
+user_steps.md, .gitignore; зеркала.
+
 ### (следующие вопросы — ниже, по мере обсуждения)
