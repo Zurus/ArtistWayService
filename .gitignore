@@ -1,7 +1,15 @@
-# Python
-__pycache__/
-*.pyc
-.venv/
+# Java / Gradle (Q19: сервис — Java 21 + Spring Boot)
+.gradle/
+build/
+out/
+*.class
+*.jar
+!gradle/wrapper/*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
 
 # Секреты (см. tools/.env.example; .env в git не коммитится)
 tools/.env
