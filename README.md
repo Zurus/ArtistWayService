@@ -23,7 +23,8 @@
   B3), реальные ответы TMDB `fixtures/tmdb_responses/` (оффлайн-тесты
   схемы/лоадера, B1/B2b).
 - **Важно:** старый скрипт `generate_pair_bank.py` (app-репо) —
-  @deprecated, НЕ основа ETL; bulk-краулер пишется с нуля по спеке §3
+  удалён из app-репо 2026-12-11 (git-история), НЕ основа ETL;
+  bulk-краулер пишется с нуля по спеке §3
   (решение Q16).
 - **Секреты**: `tools/.env` (не в git; шаблон `tools/.env.example`) —
   `TMDB_API_KEY` + параметры Postgres.
