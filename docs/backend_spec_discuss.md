@@ -633,4 +633,36 @@ Postgres.
 
 Сервер (VPS/B5/B6) — только когда все три ступени зелёные.
 
+### Q19 (2026-12-11): Язык сервиса — Java 21 + Spring Boot
+
+**Пользователь (2026-12-11).** «А почему бы не написать сервис бэка
+на java?» → «Переходим на java».
+
+**Обоснование.** Сервис — долгосрочный актив пользователя: единый
+стек (Kotlin-приложение + Java-сервис), возможность обслуживать его
+самостоятельно. Цена оценена: контракт (`v1.yaml`), схема (v1.3) и
+план B0–B6 **не меняются**; ETL пишется на Java (больше
+бойлерплейта, поведение §3 то же), API-верификация — SpringDoc +
+Schemathesis (черной ящик, без изменений) + паритет OpenAPI.
+
+**Решение (зафиксировано).**
+1. **Java 21 (LTS) + Gradle.** Структура репо:
+   `etl/` — crawl/validate/load (три main-класса: CrawlTmdb,
+   ValidateCrawl, LoadCrawl; запуск `gradle :etl:run --args=…` или
+   `java -jar etl\build\libs\etl.jar …`), `server/` — Spring Boot 3
+   (контракт `api/openapi/v1.yaml`), `server/migrations/` — SQL.
+2. **Контракт без изменений**: `api/openapi/v1.yaml` — единственный
+   источник; паритет-тест — SpringDoc (`GET /v3/api-docs` vs YAML,
+   нормализованное сравнение); Schemathesis — без изменений (работает
+   против любого HTTP API); openapi-spec-validator — без изменений.
+3. **ETL** (B2/B2b/B2c/B4b) — Java (HttpClient из JDK 21); поведение
+   §3 (кэш/ретраи/429-бэкофф/чекпоинты/стоп на массовом сбое) и
+   JSONL-формат — без изменений.
+4. **Docker**: один image для `server/` (multi-stage gradle build);
+   ETL в image не входит (крутится на ПК).
+5. `tools/.env` — без изменений (env для ETL и server).
+
+**Действия:** спека §2/§3/§5/§10; задачи B2/B2b/B2c/B4 и «Окружение»
+в backend_debugging.md; README; user_steps.md; зеркала в app-репо.
+
 ### (следующие вопросы — ниже, по мере обсуждения)

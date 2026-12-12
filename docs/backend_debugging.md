@@ -25,7 +25,7 @@
 ## Окружение
 
 - Репозиторий: `D:/study/ArtistWayService` (сервисный), ветка main.
-  Python 3.10+, git. Репо приложения `D:/study/ArtistWay` — только для
+  JDK 21 + Gradle, git. Репо приложения `D:/study/ArtistWay` — только для
   чтения (справка: `docs/debugging.md` — история сессии А, D8–D21).
 - Postgres локально — **создаёт пользователь** (способ на его
   усмотрение: нативная установка Windows / Docker / WSL; сессия Б
@@ -49,7 +49,7 @@
 ## Текущее состояние (2026-12-11)
 
 - Фаза 0 (спецa) — **закрыта**: `docs/backend_spec.md` (решения,
-  схема v1.3, фазы), `docs/backend_spec_discuss.md` (Q1–Q17),
+  схема v1.3, фазы), `docs/backend_spec_discuss.md` (Q1–Q19),
   `api/openapi/v1.yaml` (контракт v1.1).
 - **Кода нет.** VPS не куплен — **покупается к моменту bulk (B6)**
   (решение пользователя 2026-12-11). Postgres локально — создаёт
@@ -82,6 +82,11 @@
   (`--limit ~1000`); (1) dev-подмножество (B2→B2b→B2c, 1–2 ч);
   (2) mid-bulk-чек через 1–2 ч полного bulk (стоп → B2b по
   частичному файлу → resume). VPS — только когда все зелёные.
+- **Q19 (2026-12-11): язык сервиса — Java 21 + Spring Boot**
+  (решение пользователя; ранее FastAPI/Python). Структура: `etl/`
+  (CrawlTmdb/ValidateCrawl/LoadCrawl, `gradle :etl:run`), `server/`
+  (Spring Boot 3, SpringDoc-паритет vs `api/openapi/v1.yaml`);
+  контракт, схема v1.3, план B0–B6 — без изменений.
 - За пользователем (не блокирует B0–B4): тест достижимости
   `image.tmdb.org` и `upload.wikimedia.org` из РФ без VPN (влияет
   только на UX без VPN); сверка дословного ToS-оригинала
@@ -104,9 +109,8 @@
 (credits, person) вставляются в cast/persons/titles.*
 
 ### B2. Краулер: TMDB → JSONL-файл — ⬜
-`tools/crawl_tmdb.py` — **новый скрипт (с нуля**; поведение
-TMDB-клиента — спека §3; старый `generate_pair_bank.py` — удалён из app-репо 2026-12-11 (git-история) —
-не основа, Q16), sink → **промежуточный JSONL-файл на ПК** (не сразу
+Модуль `etl/` (Gradle, Java 21; **новый код, с нуля**; поведение
+TMDB-клиента — спека §3; старый `generate_pair_bank.py` — удалён из app-репо 2026-12-11 (git-история) — не основа, Q16; Q19 — сервис на Java), sink → **промежуточный JSONL-файл на ПК** (не сразу
 в БД; Q14, 2026-12-11). Формат: по одной JSON-строке на ответ TMDB
 `{type, endpoint, tmdb_id, media_type, fetched_at, payload}`
 (payload = сырой ответ). Этапы: (1) `discover/movie` + `discover/tv`
@@ -124,14 +128,14 @@ dev-подмножества существует; перезапуск идем
 строк); resume после убийства работает.*
 
 ### B2b. Проверка файла — ⬜
-`tools/validate_crawl.py`: инварианты (счёты по типам, уникальность
+`etl/` (ValidateCrawl): инварианты (счёты по типам, уникальность
 ID, cast → известные персоны, метаданные на месте), сэмплирование
 против фикстуры `fixtures/tmdb_responses/`, отчёт — «проверка
 на пригодность» до загрузки в БД.
 *Приёмка: отчёт по файлу dev-подмножества — без нарушений.*
 
 ### B2c. Лоадер: JSONL → Postgres — ⬜ (блок: локальная БД, B0)
-`tools/load_crawl.py`: файл → upsert в `titles`/`title_genres`/
+`etl/` (LoadCrawl): файл → upsert в `titles`/`title_genres`/
 `title_countries`/`cast`/`crew`/`persons`/`tmdb_raw` (батчи,
 коммиты, идемпотентно). Один и тот же код — в локальную БД и в VPS
 по SSH-туннелю (B6).
@@ -161,15 +165,16 @@ hint). Производительность: индексы, p95 < 200 мс.
 (совпадение путей на общих парах ≥ 95%); пресеты работают (пример: countries-фильтр «советский»);
 пусто на глубине → no_pair; p95 на dev-подмножестве < 200 мс.*
 
-### B4. FastAPI (`server/`) — ⬜
+### B4. API-сервер (`server/`, Java 21 + Spring Boot 3) — ⬜
 Эндпоинты строго по `api/openapi/v1.yaml` (включая `/media/person/{id}`
-и `/media/title/{id}` — dev-этап, TD2), Pydantic-модели, rate-limit,
+и `/media/title/{id}` — dev-этап, TD2), Bean Validation, rate-limit,
 health. Байты постеров — точка с VPN (ПК) скачивает во время краула
 (сначала dev-подмножество), файлы на диске (детерминированный путь
 `posters/{media_type}/{id}.jpg`, w500); в Postgres — только путь.
 Docker-сборка.
 *Приёмка: тесты эндпоинтов (mock-БД) зелёные; паритет-тест
-`app.openapi() == api/openapi/v1.yaml`; openapi-spec-validator
+SpringDoc `GET /v3/api-docs == api/openapi/v1.yaml` (нормализованное
+сравнение; Q19); openapi-spec-validator
 зелёный; Schemathesis (на dev-подмножестве) зелёный; 429 при
 перегоне; docker build OK; портрет/постер отдаётся из хранилища без
 внешних запросов; 404 для персоны без портрета / тайтла без постера.*

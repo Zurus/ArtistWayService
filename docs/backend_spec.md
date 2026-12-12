@@ -116,7 +116,7 @@
   тысячи (списки). База —
   новый скрипт (поведение TMDB-клиента: кэш/ретраи/429/стоп на
   массовом сбое — §3; старый `generate_pair_bank.py` — удалён из app-репо 2026-12-11 (git-история) —
-  не основа, Q16).
+  не основа, Q16; новый код — Java 21, модуль `etl/` (Q19).
   **Sink — двухэтапный (Q14 в discuss, 2026-12-11):** краулер →
   промежуточный JSONL-файл на ПК (чекпоинты, resume) → проверка файла
   → лоадер в Postgres (батчи, идемпотентные upserts); файл грузится в
@@ -128,7 +128,7 @@
 ```
 TMDB ──(bulk + инкремент)──> ETL-краулер ──> Postgres
                                               │
-приложение <──HTTPS──> API (FastAPI) <────────┤
+приложение <──HTTPS──> API (Java 21 + Spring Boot) <────────┤
  (remote PairSource,      (stateless,         │
   банк = офлайн-fallback)  rate-limit,         │
                            /media: портреты)   │
@@ -136,14 +136,18 @@ TMDB ──(bulk + инкремент)──> ETL-краулер ──> Postgre
                           + кэш популярного пула)
 ```
 
-1. **ETL-краулер** — новый скрипт (с нуля; Q16): чекпоинты, resume,
+1. **ETL-краулер** — новый код (`etl/`, Java 21 — Q19; с нуля; Q16):
+   чекпоинты, resume,
    стоп на массовом сбое, 429-бэкофф, кэш. Крутится на внешней точке
    (ПК пользователя, B1). **Двухэтапный (Q14):** краулер →
    промежуточный JSONL-файл (проверка) → лоадер в Postgres
    (идемпотентные upserts; в VPS — по SSH-туннелю).
 2. **Движок пар** — SQL-запросы над графом (§5.2) + опциональный batch
    предвычисления популярного пула в `pairs_cache`.
-3. **API** — FastAPI, Docker, OpenAPI-доки, rate-limit per device/IP.
+3. **API** — Java 21 + Spring Boot 3, Docker, OpenAPI-доки
+   (SpringDoc), rate-limit per device/IP. (Q19, 2026-12-11: ранее
+   FastAPI/Python — язык изменён решением пользователя; контракт и
+   схема без изменений.)
 4. **Postgres** — единая БД (схема §4); к приложению не имеет доступа.
 5. **Приложение** — домен + UI; PairSource: `remote` (default) / `bank`
    (fallback) / `online` (удалить после стабилизации — решает фаза 6).
@@ -233,9 +237,10 @@ persons ──< cast >──1 titles >──< title_genres >──1 genres
   обязана присутствовать в приложении (ToS).
 - Ошибки: 400 (параметры/пресет), 404 (`no_pair` + hint: d+1 /
   расширить фильтры; not_found), 429 (retry_after), 503.
-- Верификация: `openapi-spec-validator` (CI); паритет-тест FastAPI
-  `app.openapi() == api/openapi/v1.yaml` (фаза 4); Schemathesis
-  на живой сервер (фаза 4). Android-клиент — openapi-generator
+- Верификация: `openapi-spec-validator` (CI); паритет-тест
+  SpringDoc `GET /v3/api-docs == api/openapi/v1.yaml` (нормализованное
+  сравнение; Q19 — ранее `app.openapi()` у FastAPI); Schemathesis
+  на живой сервер (без изменений, черный ящик; фаза 4). Android-клиент — openapi-generator
   (kotlin/retrofit) либо рукописные DTO + фикстуры (сессия А).
 - Изменения контракта — только в YAML: небьющие — та же версия,
   бьющие — `v2` в пути.
@@ -301,8 +306,8 @@ person/{id}) — использовать в selftest'ах ETL/API.
    парах ≥ 95%; экспорт (d) проходит selftest формата банка.*
 4. **API-сервис** по контракту `api/openapi/v1.yaml` + media-эндпоинт
    портретов + rate-limit.
-   *Приёмка: тесты эндпоинтов (mock-БД), паритет-тест
-   `app.openapi() == api/openapi/v1.yaml`, openapi-spec-validator,
+   *Приёмка: тесты эндпоинтов (mock-БД), паритет-тест SpringDoc
+   `GET /v3/api-docs == api/openapi/v1.yaml` (Q19), openapi-spec-validator,
    Schemathesis (зелёно на dev-подмножестве), docker-сборка, 429 при
    перегоне; портрет отдаётся из хранилища без внешних запросов; 404
    для персоны без портрета.*
@@ -413,6 +418,13 @@ person/{id}) — использовать в selftest'ах ETL/API.
   `GET /pair + collection_id`); «играть в подборке» — фаза 5.
   Базовый bulk без изменений; B2d/B4c — фоновые джобы (Q15 не
   ломается).
+- 2026-12-11: **Q19 в discuss: язык сервиса — Java 21 + Spring
+  Boot** (решение пользователя; ранее FastAPI/Python). Контракт
+  `v1.yaml`, схема v1.3, план B0–B6 — без изменений; ETL — модуль
+  `etl/` (CrawlTmdb/ValidateCrawl/LoadCrawl, `gradle :etl:run`),
+  API — `server/` (Spring Boot 3); паритет-тест — SpringDoc
+  (`/v3/api-docs` vs YAML), Schemathesis без изменений; Docker —
+  image только для `server/`.
 - 2026-12-08: **Q11 в discuss: переходный банк не нужен.** Банк не
   поддерживается (не восстанавливается, не перегенерируется); план
   без него: bulk TMDB (ПК, B1) → Postgres → пары SQL-запросом (фазы
