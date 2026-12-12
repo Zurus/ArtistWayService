@@ -684,4 +684,42 @@ Schemathesis (черной ящик, без изменений) + паритет
 **Действия:** окружение/B2/промпт в backend_debugging.md, history спеки,
 user_steps.md, .gitignore; зеркала.
 
+### Q21 (2026-12-12): Каркас Maven (B0) — детали реализации
+
+**Контекст.** B0: «скрипт проверки подключения + смоук». Нужен был
+минимальный рабочий каркас (Q20), чтобы скрипт жил в ETL-модуле и был
+тем же джаром, которым пользователь потом запускает краулер.
+
+**Решения (зафиксированы, мелочь — чтобы следующие сессии не
+переоткрывали):**
+1. **Пакеты:** `com.kinonit.etl.*` (ETL), `com.kinonit.server.*` (API).
+   Группой `com.kinonit`, версия `0.1.0-SNAPSHOT`.
+2. **CLI ETL:** в джаре один `Main-Class` — диспетчер
+   `com.kinonit.etl.Main` с подкомандами `checkdb | crawl | validate | load`
+   (`java -jar etl/target/etl.jar checkdb`). Три бизнес-класса из Q19
+   (CrawlTmdb/ValidateCrawl/LoadCrawl) — те же main-классы, запускаются
+   и из IDE; диспетчер — только вход джара (Q20-форму не ломает).
+3. **Конфиг:** `tools/.env` читает `com.kinonit.etl.env.Env` (env-процесса
+   > файл; поиск cwd→вверх; тест 8 кейсов). `KN_ENV_FILE` — обходной путь
+   к файлу для тестов.
+4. **Сборка на этой машине:** Maven-команды — с `-s .mvn/settings.xml`
+   (mirror central→repo1.maven.org). Причины: (а) глобальный
+   ~/.m2/settings.xml машины зеркалит `<mirrorOf>*</mirrorOf>` на
+   корпоративный Nexus 10.7.200.14 (из дома мёртв); (б) стандартный
+   repo.maven.apache.org из домашней сети не отвечает, repo1.maven.org
+   отвечает. `.mvn/maven.config` НЕ используется: в Maven 3.9.x
+   (проверено 3.9.7 и 3.9.16) он криво резолвит относительный путь в
+   `-s` (ведущий пробел → «файл не найден»). В корневом pom
+   дополнительно `central` → repo1.maven.org (страхование на чистых
+   машинах).
+5. **JDK 21:** `C:\tools\jdk-21` (Temurin 21.0.13.1, скачан сессией Б;
+   glob. JAVA_HOME машины = jdk-1.8 — сессия Б подставляет JAVA_HOME
+   в командах, пользователю — setx в user_steps.md).
+6. **`server/`** — модуль с POM (Spring Boot 3.4.5 + springdoc 2.7.0),
+   кода нет до B4; `migrations/` — B1.
+
+**Действия:** каркас + CheckDb + тесты; docs (debugging B0/окружение,
+user_steps.md: JDK готов, Postgres нативный — Docker/WSL нет, ключ TMDB
+из git-истории app-репо).
+
 ### (следующие вопросы — ниже, по мере обсуждения)
