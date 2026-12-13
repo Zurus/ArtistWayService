@@ -33,6 +33,35 @@
   `TMDB_API_KEY` + параметры Postgres.
 - **Временные файлы** (не в git): `data/crawl/` (JSONL bulk-краула),
   `media/` (постеры/портреты).
+- **Ранбук запуска краулера** (bulk-скрипт: команды, resume, ошибки):
+  `docs/crawl_runbook.md`.
+
+## Запуск TMDB-краулера (bulk-скрипт)
+
+Джар `etl/target/etl.jar`, подкоманда `crawl` → JSONL-файл (не в БД).
+Краулы запускает владелец (Q24); сессия Б по готовому файлу делает
+`validate` (B2b) и `load` (B2c). Полная инструкция —
+[`docs/crawl_runbook.md`](docs/crawl_runbook.md). Коротко:
+
+1. `tools\.env`: вписать `TMDB_API_KEY` (PG* пока не нужны).
+2. Терминал в корне репо: `chcp 65001`, для долгих прогонов — VPN.
+3. Запустить (Java — только `C:\tools\jdk-21\bin\java`):
+
+   ```
+   :: смоук (~1000 тайтлов, 20–30 мин) — первый прогон
+   C:\tools\jdk-21\bin\java -jar etl\target\etl.jar crawl --out data\crawl\smoke.jsonl --limit 1000
+
+   :: dev-подмножество (1–2 ч)
+   C:\tools\jdk-21\bin\java -jar etl\target\etl.jar crawl --dev-subset
+
+   :: полный bulk (24–30 ч, B6)
+   C:\tools\jdk-21\bin\java -jar etl\target\etl.jar crawl
+   ```
+
+   Ограниченный объём — `--limit N` (N тайтлов: movie первой, tv —
+   остаток); быстрая проверка механизма — `--limit 200` (~5 мин).
+4. Ctrl+C — безопасен (resume — та же команда). Файл готов — сессии Б:
+   «файл готов» (путь — в конце вывода).
 
 ## Порядок (Q15, расширен Q17)
 
