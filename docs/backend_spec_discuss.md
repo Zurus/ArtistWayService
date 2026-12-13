@@ -722,4 +722,33 @@ user_steps.md, .gitignore; зеркала.
 user_steps.md: JDK готов, Postgres нативный — Docker/WSL нет, ключ TMDB
 из git-истории app-репо).
 
+### Q22 (2026-12-12): Схема v1.3 (B1) — без FOREIGN KEY; media_type в PK — NOT NULL DEFAULT ''
+
+**Контекст.** B1: миграция `server/migrations/0001_init.sql` по
+спеке §4. Два решения, которые из §4 не следуют явно.
+
+**Решения:**
+1. **Внешних ограничений (FK) нет намеренно:** (а) bulk-загрузка
+   30–50 млн рёбер — FK-проверки удваивают стоимость upsert'ов и
+   вынуждают порядок «сначала ссылки, потом рёбра» в лоадере;
+   (б) ссылочная целостность гарантируется ValidateCrawl (B2b: cast/crew
+   → существующие persons/titles) + LoadCrawl (порядок pass'ов);
+   (в) FK-индексы на 30–50 млн строк — лишние гигабайты на NVMe 100 GB.
+2. **`tmdb_raw.media_type` — `TEXT NOT NULL DEFAULT ''`** (не NULL):
+   у Postgres NULL в составном PK не гарантирует уникальность
+   (NULL ≠ NULL); '' — детерминированное «неизвестно»
+   (эндпоинты без media_type, напр. коллекции/списки/жанры).
+3. **Идемпотентность миграции:** `CREATE ... IF NOT EXISTS`;
+   применение — `psql -v ON_ERROR_STOP=1 -f server/migrations/0001_init.sql`.
+4. Типы: popularity/vote_average/quality — DOUBLE PRECISION;
+   dates — DATE (лоадер нормализует TMDB-заглушки '0001-01-01' → NULL);
+   `cast."order"` — кавычки (ключевое слово).
+
+**Статус B1:** SQL написан (13 таблиц, индексы по §4: cast/crew по
+person_id и (title_id, media_type)); сверен с реальными фикстурами
+`fixtures/tmdb_responses/` (credits id=683578, person Stanley Tucci
+id=2283 — все поля на местах; wikidata_id в person не гарантирован →
+NULLable). *Осталось: применение к чистой БД + приёмка-тест на
+фикстурах — ждёт Postgres от пользователя (B0).*
+
 ### (следующие вопросы — ниже, по мере обсуждения)
