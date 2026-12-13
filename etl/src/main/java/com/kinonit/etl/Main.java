@@ -29,7 +29,8 @@ public final class Main {
         switch (args[0]) {
             case "checkdb" ->
                 com.kinonit.etl.db.CheckDb.main(Arrays.copyOfRange(args, 1, args.length));
-            case "crawl" -> notReady("crawl", "B2 (краулер TMDB → JSONL)");
+            case "crawl" ->
+                com.kinonit.etl.crawl.CrawlTmdb.main(Arrays.copyOfRange(args, 1, args.length));
             case "validate" -> notReady("validate", "B2b (проверка JSONL-файла)");
             case "load" -> notReady("load", "B2c (загрузка JSONL → Postgres)");
             default -> {
