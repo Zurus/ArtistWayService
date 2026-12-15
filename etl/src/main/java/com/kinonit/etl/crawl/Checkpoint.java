@@ -119,6 +119,9 @@ public final class Checkpoint {
         n.put("updated_at", Instant.now().toString());
         Path p = ckptFile(outJsonl);
         Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
+        if (p.getParent() != null) {
+            Files.createDirectories(p.getParent()); // первый запуск: data/crawl ещё нет
+        }
         Files.writeString(tmp, M.writeValueAsString(n), StandardCharsets.UTF_8);
         try {
             Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING,
@@ -250,7 +253,11 @@ public final class Checkpoint {
     }
 
     public static void appendId(Path outJsonl, String mediaType, long id) throws IOException {
-        Files.writeString(idsFile(outJsonl), mediaType + "," + id + System.lineSeparator(),
+        Path f = idsFile(outJsonl);
+        if (f.getParent() != null) {
+            Files.createDirectories(f.getParent()); // первый запуск: data/crawl ещё нет
+        }
+        Files.writeString(f, mediaType + "," + id + System.lineSeparator(),
                 StandardCharsets.UTF_8,
                 java.nio.file.StandardOpenOption.CREATE,
                 java.nio.file.StandardOpenOption.APPEND);

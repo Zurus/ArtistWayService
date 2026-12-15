@@ -104,7 +104,8 @@ public final class TmdbClient implements AutoCloseable {
                     Thread.currentThread().interrupt();
                     throw e;
                 }
-                if (!retry5xx("сеть: " + e.getMessage())) {
+                if (!retry5xx("сеть: " + e.getClass().getSimpleName()
+                        + (e.getMessage() == null ? "" : ": " + e.getMessage()))) {
                     throw new CrawlAbortedException(
                             "Массовый сбой сети (" + consecutiveHardFailures
                                     + " за подряд). Стоп; resume позже тем же аргументом.", e);
@@ -156,6 +157,11 @@ public final class TmdbClient implements AutoCloseable {
             return true;
         }
         consecutiveHardFailures++;
+        if (consecutiveHardFailures == 1) {
+            // первый сбой — пишем реальную причину (сеть/VPN/таймаут),
+            // дальше слушатель печатает только счётчик
+            System.err.println("  причина первого сбоя: " + why);
+        }
         progress.onHardFailure(consecutiveHardFailures);
         if (consecutiveHardFailures >= HARD_FAILURE_LIMIT) {
             return false;
