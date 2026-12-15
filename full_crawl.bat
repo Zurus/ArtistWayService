@@ -11,7 +11,7 @@ REM  Ctrl+C - безопасен; продолжить - повторный за
 REM ============================================================
 
 set "JAVA_HOME=C:\tools\jdk-21"
-set "TMDB_API_KEY=d6d16fde64ae1be9e36304f623d2625b"
+REM Ключ TMDB берётся из tools/.env (переменная процесса TMDB_API_KEY имеет приоритет)
 
 echo.
 echo !!! ПОЛНЫЙ BULK = 24-30 ЧАСОВ.
