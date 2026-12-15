@@ -31,7 +31,8 @@ public final class Main {
                 com.kinonit.etl.db.CheckDb.main(Arrays.copyOfRange(args, 1, args.length));
             case "crawl" ->
                 com.kinonit.etl.crawl.CrawlTmdb.main(Arrays.copyOfRange(args, 1, args.length));
-            case "validate" -> notReady("validate", "B2b (проверка JSONL-файла)");
+            case "validate" ->
+                com.kinonit.etl.validate.ValidateCrawl.main(Arrays.copyOfRange(args, 1, args.length));
             case "load" -> notReady("load", "B2c (загрузка JSONL → Postgres)");
             default -> {
                 System.err.println("Неизвестная подкоманда: " + args[0]);
@@ -51,8 +52,8 @@ public final class Main {
                 Использование: java -jar etl/target/etl.jar <подкоманда> [аргументы]
 
                   checkdb   проверка подключения к Postgres (tools/.env) + смоук CREATE/DROP
-                  crawl     TMDB → JSONL-файл (B2; пока не реализован)
-                  validate  проверка JSONL-файла (B2b; пока не реализован)
+                  crawl     TMDB → JSONL-файл (B2)
+                  validate  проверка JSONL-файла краула (B2b): формат, дубли, сверка с .ids/.ckpt.json
                   load      JSONL → Postgres (B2c; пока не реализован)
                 """);
     }

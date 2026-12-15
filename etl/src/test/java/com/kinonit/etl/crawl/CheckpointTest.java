@@ -84,4 +84,27 @@ class CheckpointTest {
         assertFalse(Files.exists(Checkpoint.ckptFile(out).resolveSibling(
                 Checkpoint.ckptFile(out).getFileName() + ".tmp")));
     }
+
+    /**
+     * page/lastId — общее состояние на чекпоинт: при смене фазы они
+     * обнуляются, иначе credits_tv начался бы с последнего MOVIE-id
+     * и discover_tv — со страницы после movie (баг смоука 2026-12-15).
+     */
+    @Test
+    void setPhaseResetsPageAndLastId() {
+        Checkpoint c = Checkpoint.fresh("bulk", 0);
+        c.setPage(10);
+        c.setLastId(1796104);
+        c.setPhase(Checkpoint.DISCOVER_TV);
+        assertEquals(Checkpoint.DISCOVER_TV, c.phase());
+        assertEquals(0, c.page());
+        assertEquals(0L, c.lastId());
+
+        // дальше фаза ведёт СВОЁ состояние
+        c.setPage(3);
+        c.setLastId(42);
+        c.setPhase(Checkpoint.CREDITS_MOVIE);
+        assertEquals(0, c.page());
+        assertEquals(0L, c.lastId());
+    }
 }

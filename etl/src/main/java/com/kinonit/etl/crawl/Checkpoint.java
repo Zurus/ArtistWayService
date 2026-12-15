@@ -131,9 +131,19 @@ public final class Checkpoint {
         }
     }
 
-    /** Смена фазы (page/lastId сохраняются, но фаза читает своё поле). */
+    /**
+     * Смена фазы. page/lastId — ОДНО состояние на чекпоинт, а фазы
+     * живут в разных масштабах (discover page 1..N; credits/pool — id
+     * movie/tv/person), поэтому при переходе оба обнуляются.
+     * Безопасно для resume: setPhase вызывается в главном цикле ТОЛЬКО
+     * до сохранения чекпоинта нового состояния, а kill между setPhase
+     * и save вернёт старую фазу, которая сама увидит «бюджет/последний
+     * id исчерпан» и сойдёт без запросов (см. runDiscover/runCredits).
+     */
     public void setPhase(String phase) {
         this.phase = phase;
+        this.page = 0;
+        this.lastId = 0;
     }
 
     public boolean isDone() {

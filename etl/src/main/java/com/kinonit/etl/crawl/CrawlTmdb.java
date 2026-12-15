@@ -10,8 +10,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * B2 — краулер TMDB → JSONL-файл (Q14: НЕ в БД; проверку и загрузку
@@ -43,7 +45,9 @@ import java.util.Map;
  */
 public final class CrawlTmdb {
 
-    private static final int PER_PAGE = 50;
+    /** TMDB discover отдаёт максимум 20/страницу (кап API, несмотря на
+     *  per_page=50) — проверено живым прогоном: запрошено 50, получено 20, */
+    private static final int PER_PAGE = 20;
     private static final int LOG_EVERY = 25;
 
     public static void main(String[] args) {
@@ -278,10 +282,12 @@ public final class CrawlTmdb {
             throws Exception {
         String path = "discover/" + mediaType;
         long budget = creditBudget(mediaType, out, limit);
-        long known = Checkpoint.readIds(out, mediaType).size();
-        if (known >= budget) {
+        // seen — дедупликация: пагинация TMDB (sort=popularity) сдвигается,
+        // один тайтл может прийти на двух страницах (факт: id 671 в смоуке)
+        Set<Long> seen = new HashSet<>(Checkpoint.readIds(out, mediaType));
+        if (seen.size() >= budget) {
             System.out.println("[discover_" + mediaType + "] бюджет лимита исчерпан ("
-                    + known + " ≥ " + budget + ") — пропускаю без запросов");
+                    + seen.size() + " ≥ " + budget + ") — пропускаю без запросов");
             return;
         }
         int page = ckpt.page() + 1;
@@ -301,8 +307,11 @@ public final class CrawlTmdb {
             int added = 0;
             for (JsonNode res : r.path("results")) {
                 if (res.hasNonNull("id")) {
-                    Checkpoint.appendId(out, mediaType, res.get("id").asLong());
-                    added++;
+                    long id = res.get("id").asLong();
+                    if (seen.add(id)) {
+                        Checkpoint.appendId(out, mediaType, id);
+                        added++;
+                    }
                 }
             }
             sink.append("discover_" + mediaType, path + "?page=" + page, 0, mediaType, r);
@@ -310,10 +319,9 @@ public final class CrawlTmdb {
             ckpt.recordRequest(true, false);
             ckpt.setPage(page);
             ckpt.save(out);
-            known += added;
             System.out.printf("[discover_%s] стр %d/%d (+%d; всего %d/%d id)%n",
-                    mediaType, page, totalPages, added, known, budget);
-            if (page >= totalPages || known >= budget) {
+                    mediaType, page, totalPages, added, seen.size(), budget);
+            if (page >= totalPages || seen.size() >= budget) {
                 break;
             }
             page++;
@@ -374,6 +382,9 @@ public final class CrawlTmdb {
     private static void runPoolPersons(TmdbClient client, JsonlSink sink, Path out,
                                        Path pool, Checkpoint ckpt) throws Exception {
         List<Long> persons = PoolFile.readPersonIds(pool);
+        // дедупликация собранных тайтлов (одна и та же картина у разных персон)
+        Set<Long> movieSeen = new HashSet<>(Checkpoint.readIds(out, "movie"));
+        Set<Long> tvSeen = new HashSet<>(Checkpoint.readIds(out, "tv"));
         long last = ckpt.lastId();
         int total = 0;
         for (long pid : persons) {
@@ -387,8 +398,8 @@ public final class CrawlTmdb {
             if (pid <= last) {
                 continue;
             }
-            collectPersonCreds(client, sink, out, pid, "movie", ckpt);
-            collectPersonCreds(client, sink, out, pid, "tv", ckpt);
+            collectPersonCreds(client, sink, out, pid, "movie", ckpt, movieSeen);
+            collectPersonCreds(client, sink, out, pid, "tv", ckpt, tvSeen);
             ckpt.setLastId(pid);
             ckpt.save(out);
             done++;
@@ -401,8 +412,8 @@ public final class CrawlTmdb {
     }
 
     private static void collectPersonCreds(TmdbClient client, JsonlSink sink, Path out,
-                                           long pid, String kind, Checkpoint ckpt)
-            throws Exception {
+                                           long pid, String kind, Checkpoint ckpt,
+                                           Set<Long> seen) throws Exception {
         String path = "person/" + pid + "/" + kind + "_credits";
         JsonNode r = client.get(path, Map.of());
         if (r == null) {
@@ -412,7 +423,10 @@ public final class CrawlTmdb {
         for (String arrName : new String[]{"cast", "crew"}) {
             for (JsonNode c : r.path(arrName)) {
                 if (c.hasNonNull("id")) {
-                    Checkpoint.appendId(out, kind, c.get("id").asLong());
+                    long id = c.get("id").asLong();
+                    if (seen.add(id)) {
+                        Checkpoint.appendId(out, kind, id);
+                    }
                 }
             }
         }
