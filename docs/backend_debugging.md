@@ -214,13 +214,29 @@ ckpt) — смоук **пройден**.
 *Приёмка: отчёт по файлу dev-подмножества — без ошибок; предупреждение
 о tv-недокрутке должно исчезнуть (прогоненный фикс-джаром).*
 
-### B2c. Лоадер: JSONL → Postgres — ⬜ (блок: локальная БД, B0)
-`etl/` (LoadCrawl): файл → upsert в `titles`/`title_genres`/
-`title_countries`/`cast`/`crew`/`persons`/`tmdb_raw` (батчи,
-коммиты, идемпотентно). Один и тот же код — в локальную БД и в VPS
-по SSH-туннелю (B6).
-*Приёмка: dev-подмножество в БД (persons ≥ 117, рёбра ≥ замыкание);
-перезапуск идемпотентен (нет дублей); tmdb_raw заполнен.*
+### B2c. Лоадер: JSONL → БД — ✅ (2026-12-15: LoadCrawl, 7 тестов на H2, живым смоуком загружен в H2; приёмка в Postgres — с БД, B0)
+`etl/` (com.kinonit.etl.load.LoadCrawl): CLI
+`java -jar etl/target/etl.jar load [--url JDBC] [--user U] [--pass P]
+[--migrate SQLFILE] файл.jsonl`; без `--url` — PG из `tools/.env`.
+Стримит JSONL → `MERGE INTO … USING (VALUES …) AS src … WHEN MATCHED
+THEN UPDATE … WHEN NOT MATCHED THEN INSERT` (упсерт, PG + H2;
+`ON CONFLICT DO UPDATE` H2 не понимает), батчами по 5000, коммит
+каждые 5000. discover_* → titles; movie/tv_credits → persons + рёбра
+cast/crew; person_*_credits → persons + titles + рёбра; ВСЕ строки →
+tmdb_raw. `--migrate` применяет `0001_init.sql` (идемпотентно).
+**Диалект (Q27):** `0001_init.sql` PG/H2-совместим «как есть» (TEXT
+ARRAY, TIMESTAMP WITH TIME ZONE, JSONB); H2-резервированные слова
+(таблица `cast`, колонки `key`, `value`) — квычки через шим в
+`applyMigration` только при H2. H2 (PG-режим) хранит jsonb
+непрозрачно (getString — двойное кодирование), Postgres — парсит;
+лоадер не зависит, тест декодирует.
+**Смоук 2026-12-15 (живой файл → H2 file-БД):** 210 строк → titles
+219, persons 36111, cast 11207, crew 39060, tmdb_raw 210, skipped 0;
+повторный load идемпотентен (счётчики не меняются). Счётчики Result —
+обработанные строки, не уникальные (MERGE дедуп по PK).
+*Приёмка в Postgres: dev-подмножество в БД (persons ≥ 117, рёбра ≥
+замыкание); перезапуск идемпотентен (нет дублей); tmdb_raw заполнен.*
+Один и тот же код — в локальную БД и в VPS по SSH-туннелю (B6).
 
 ### B2d. Глубокий проход `movie/{id}` (после базового bulk) — ⬜ (блок: файл B2; Q17)
 `movie/{id}` на все фильмы из базового bulk (≈550–600k запросов,

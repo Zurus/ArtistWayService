@@ -33,18 +33,14 @@ public final class Main {
                 com.kinonit.etl.crawl.CrawlTmdb.main(Arrays.copyOfRange(args, 1, args.length));
             case "validate" ->
                 com.kinonit.etl.validate.ValidateCrawl.main(Arrays.copyOfRange(args, 1, args.length));
-            case "load" -> notReady("load", "B2c (загрузка JSONL → Postgres)");
+            case "load" ->
+                com.kinonit.etl.load.LoadCrawl.main(Arrays.copyOfRange(args, 1, args.length));
             default -> {
                 System.err.println("Неизвестная подкоманда: " + args[0]);
                 usage();
                 System.exit(2);
             }
         }
-    }
-
-    private static void notReady(String cmd, String what) {
-        System.err.println("Подкоманда '" + cmd + "' ещё не реализована: " + what + ".");
-        System.exit(3);
     }
 
     private static void usage() {
@@ -54,7 +50,7 @@ public final class Main {
                   checkdb   проверка подключения к Postgres (tools/.env) + смоук CREATE/DROP
                   crawl     TMDB → JSONL-файл (B2)
                   validate  проверка JSONL-файла краула (B2b): формат, дубли, сверка с .ids/.ckpt.json
-                  load      JSONL → Postgres (B2c; пока не реализован)
+                  load      JSONL → БД (B2c): MERGE-upserts в titles/persons/cast/crew/tmdb_raw
                 """);
     }
 }

@@ -15,13 +15,19 @@
 --   (лоадер нормализует TMDB-заглушки '0001-01-01' → NULL);
 --   tmdb_raw.media_type — NOT NULL DEFAULT '' (пост-NULL в PK у Postgres
 --   не гарантирует уникальность; '' — детерминированное «неизвестно»).
+-- Двойной диалект (Q25, Q27): тексты написаны так, чтобы применяться как к
+-- Postgres (15+), так и к H2 в PostgreSQL-режиме (тесты B2c/B4):
+--   TEXT ARRAY (вместо TEXT[]), TIMESTAMP WITH TIME ZONE (вместо TIMESTAMPTZ);
+--   H2-зарезервированные идентификаторы (таблица cast, колонки key/value)
+--   в DDL без кавычек — для H2 applyMigration (LoadCrawl --migrate)
+--   добавляет кавычки автоматически.
 
 -- ============================================================ persons ====
 CREATE TABLE IF NOT EXISTS persons (
     person_id            INTEGER      NOT NULL,
     name                 TEXT         NOT NULL,
     original_name        TEXT,
-    also_known_as        TEXT[],
+    also_known_as        TEXT ARRAY,
     gender               SMALLINT,
     birthday             DATE,
     deathday             DATE,
@@ -126,7 +132,7 @@ CREATE TABLE IF NOT EXISTS tmdb_raw (
     tmdb_id    INTEGER NOT NULL,
     media_type TEXT    NOT NULL DEFAULT '',
     payload    JSONB   NOT NULL,
-    fetched_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    fetched_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     CONSTRAINT tmdb_raw_pkey PRIMARY KEY (endpoint, tmdb_id, media_type)
 );
 
@@ -135,7 +141,7 @@ CREATE TABLE IF NOT EXISTS tmdb_raw (
 CREATE TABLE IF NOT EXISTS sync_meta (
     key        TEXT NOT NULL,
     value      TEXT,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     CONSTRAINT sync_meta_pkey PRIMARY KEY (key)
 );
 

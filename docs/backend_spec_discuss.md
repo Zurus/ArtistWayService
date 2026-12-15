@@ -879,4 +879,48 @@ TMDB; файл: `debuggin/crawl/smoke.jsonl`, 210 строк, 429=0, 5xx=0).
    api.themoviedb.org; батники self-contained (JDK 21 + при переносе
    правка пути к java).
 
+### Q27 (2026-12-15): B2c LoadCrawl — MERGE-диалект, H2-шимы, семантика счётчиков
+
+**Контекст.** B2c: JSONL → БД. Тесты на H2 (Q25), тот же код и
+тот же `0001_init.sql` — к Postgres. При проверке H2-совместимости
+нашли различия диалектов, зафиксировали единый путь.
+
+**Решения (зафиксированы, реализовано):**
+1. `LoadCrawl` (etl, пакет `com.kinonit.etl.load`): стримит JSONL →
+   `MERGE INTO … USING (VALUES …) AS src … WHEN MATCHED THEN UPDATE
+   … WHEN NOT MATCHED THEN INSERT` (упсерт, работает и в PG, и в H2
+   PG-режиме; `ON CONFLICT DO UPDATE` H2 не понимает). Батчами по
+   5000 строк, коммит каждые 5000. Типы строк: discover_* → titles;
+   movie/tv_credits → persons + рёбра cast/crew; person_*_credits →
+   persons + titles (названия из записей) + рёбра; ВСЕ строки →
+   tmdb_raw. CLI: `load [--url JDBC] [--user U] [--pass P]
+   [--migrate SQLFILE] файл.jsonl`; без `--url` — PG из `tools/.env`.
+2. `0001_init.sql` теперь PG/H2-совместим «как есть»: `TEXT ARRAY`
+   (не `TEXT[]`), `TIMESTAMP WITH TIME ZONE` (не `TIMESTAMPTZ`),
+   `JSONB`. Зарезервированные слова H2 (таблица `cast`, колонки
+   `key`, `value`) обрабатывает **шим в `LoadCrawl.applyMigration`**
+   только при product name = H2 (квычки `"cast"`, `"key"`, `"value"`);
+   производственная DDL для PG не меняется.
+3. Различие jsonb: H2 (PG-режим) хранит jsonb непрозрачно (принимает
+   не-JSON; `getString` отдаёт JSON-закодированную строку — двойное
+   кодирование), Postgres парсит текст как JSON-документ. Лoader не
+   зависит от этого (кладёт строку как есть); H2-тест декодирует
+   при проверке. JSONB в tmdb_raw оставляем (спека §4).
+4. H2 2.x: файл-БД в URL — только явный относительный (`./name`),
+   `~/name` или абсолютный путь; «скрытые» относительные запрещены.
+5. Счётчики `Result` (titles/persons/cast/crew/raw) — **обработанные
+   строки (батчи)**, а не уникальные строки БД: MERGE дедуплицирует
+   по PK (дубль id 671 из discover, повторные упоминания персон).
+   Контроль объёма — `SELECT count(*)` по таблицам.
+6. Тайтл с неизвестным названием (movie_credits без discover-строки):
+   строка в titles НЕ создаётся (`title NOT NULL`), рёбра и tmdb_raw
+   загружаются (без FK — Q22); название подтянется при следующем
+   upsert'е (discover или person credits), COALESCE(NULLIF) не затирает
+   существующее.
+
+**Проверка.** 52 теста зелёные (LoadCrawlTest: 7, H2-мемо, уникальное
+имя БД на тест). Живой смоук → H2 (file): 210 строк → titles 219,
+persons 36111, cast 11207, crew 39060, tmdb_raw 210, skipped 0;
+повторный load идемпотентен (счётчики БД не меняются).
+
 ### (следующие вопросы — ниже, по мере обсуждения)

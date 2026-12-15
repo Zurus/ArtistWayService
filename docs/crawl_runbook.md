@@ -68,8 +68,12 @@
 ## Передача результата сессии Б
 
 Файл готов (хотя бы смоук) → сессии Б: **«файл готов»** (путь виден в
-конце вывода терминала). Дальше сессия Б: `validate` (B2b) → отчёт;
-после готовности Postgres — `load` (B2c).
+конце вывода терминала). Дальше сессия Б:
+
+1. `validate` (B2b): `java -jar etl\target\etl.jar validate <файл.jsonl>` → отчёт;
+2. при OK и готовом Postgres — `load` (B2c):
+   `java -jar etl\target\etl.jar load --migrate server\migrations\0001_init.sql <файл.jsonl>`
+   (PG-подключение из `tools/.env`; перезапуск идемпотентен).
 
 ## Sidecar-файлы (рядом с JSONL)
 
