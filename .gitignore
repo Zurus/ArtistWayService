@@ -12,6 +12,10 @@ target/
 tools/.env
 .env
 
+# Персональные bat-скрипты (содержат TMDB-ключ — в git не коммитить)
+start_smoke.bat
+start_bulk.bat
+
 # Временные файлы: чекпоинты, JSONL-файлы bulk-краула (15–25 ГБ),
 # скачанные медиа (posters/, commons/)
 data/
