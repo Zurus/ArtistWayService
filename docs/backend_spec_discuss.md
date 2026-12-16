@@ -923,4 +923,36 @@ TMDB; файл: `debuggin/crawl/smoke.jsonl`, 210 строк, 429=0, 5xx=0).
 persons 36111, cast 11207, crew 39060, tmdb_raw 210, skipped 0;
 повторный load идемпотентен (счётчики БД не меняются).
 
+### Q28 (2026-12-16). Кавычки в миграции: "cast", "key", "value" — в самом SQL
+
+- **Проблема:** `0001_init.sql` ещё ни разу не применялся к настоящему
+  Postgres — только к H2. На Postgres `CAST`, `KEY`, `VALUE` —
+  **зарезервированные слова** (`CREATE TABLE cast (…)` = синтаксическая
+  ошибка: `cast` читается как функция CAST). Старый H2-шим в
+  `LoadCrawl.applyMigration` (replace'ы кавычек только при H2) эту дыру
+  закрывал — миграция «как есть» в psql падала.
+- **Решение:** кавычки `"cast"`, `"key"`, `"value"` — **в самом файле**
+  `0001_init.sql` (в CREATE TABLE, индексах, PRIMARY KEY). Кавычки
+  работают одинаково и в Postgres, и в H2 → шим в Java удалён,
+  миграция «как есть» применяется и в psql, и в `load --migrate`.
+- `"order"` уже был с кавычками (KEYWORD, а не RESERVED).
+- **Проверка:** 52 теста зелёные (LoadCrawlTest прогоняет миграцию
+  на H2 без шима).
+
+### Q29 (2026-12-16). docker-compose для dev-Postgres + инструкция по загрузке
+
+- `docker-compose.yml` (корень репо): Postgres 16, БД/юзер/пароль
+  `kinonit/kinonit` (совпадает с `tools/.env`), порт `5432:5432`,
+  именованный volume `kinonit_pgdata`, read-only mount `./dumps:/dumps`
+  (для pg_restore из Windows-хоста), healthcheck.
+- **Нативная установка остаётся валидным вариантом** (Docker на ПК нет,
+  проверено); docker-compose — опция на машины, где Docker есть.
+- **Инструкция:** `docs/load_dump.md` — подъём БД (docker/нативно),
+  `checkdb`, `validate` → `load --migrate` (основной путь),
+  дамп: `pg_dump -Fc` / `pg_restore --clean --if-exists` / plain-SQL,
+  таблица типовых ошибок, чек-лист с нуля.
+- Дамп — это бэкап/восстановление, **не** способ первичной загрузки:
+  краул грузится только `load` (JSONL → upsert'ы; Q14).
+- `dumps/` — в `.gitignore` (bulk-дампы — гигабайты).
+
 ### (следующие вопросы — ниже, по мере обсуждения)

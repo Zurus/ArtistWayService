@@ -154,24 +154,12 @@ public final class LoadCrawl {
 
     /**
      * Применяет SQL-файл миграции (разделитель — «;» в конце строки;
-     * файл идемпотентен). Для H2 автоматически кавычит имя таблицы cast
-     * (в H2 это зарезервированное слово, в Postgres кавычки не нужны —
-     * там DDL идёт как есть).
+     * файл идемпотентен). DDL уже написан в двойном диалекте PG/H2:
+     * кавычки "cast"/"key"/"value" обязательны и в Postgres, и в H2
+     * (Q28) — шимов на стороне Java нет.
      */
     public static void applyMigration(Connection c, Path sqlFile) throws SQLException, IOException {
         String ddl = Files.readString(sqlFile, StandardCharsets.UTF_8);
-        boolean h2 = c.getMetaData().getDatabaseProductName()
-                .toUpperCase(Locale.ROOT).contains("H2");
-        if (h2) {
-            // H2-резервированные слова, которые в Postgres свободно
-            // используются как идентификаторы (таблица cast, колонка key).
-            ddl = ddl
-                    .replace("CREATE TABLE IF NOT EXISTS cast (", "CREATE TABLE IF NOT EXISTS \"cast\" (")
-                    .replace("ON cast (", "ON \"cast\" (")
-                    .replace("    key        TEXT NOT NULL,", "    \"key\"     TEXT NOT NULL,")
-                    .replace("    value      TEXT,", "    \"value\" TEXT,")
-                    .replace("PRIMARY KEY (key)", "PRIMARY KEY (\"key\")");
-        }
         for (String st : ddl.split(";\\s*(?:\\n|$)")) {
             // комментарии в файле «приклеиваются» к следующему утверждению —
             // выкидываем только строки-комментарии, а не всё утверждение

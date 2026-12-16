@@ -1,0 +1,36 @@
+# Локальный Postgres 16 для «КиноНить» (dev, Q29).
+#
+# Запуск:  docker compose up -d
+# Стоп:    docker compose down          (данные живут в volume)
+# Стереть БД полностью: docker compose down -v
+#
+# После старта:
+#   java -jar etl/target/etl.jar checkdb            # B0
+#   java -jar etl/target/etl.jar load --migrate server/migrations/0001_init.sql <файл.jsonl>
+#
+# Dump (pg_dump) грузится НЕ сюда, а в уже запущенную БД —
+# инструкция: docs/load_dump.md (раздел «Дамп»).
+
+services:
+  db:
+    image: postgres:16
+    container_name: kinonit-db
+    environment:
+      POSTGRES_DB: kinonit
+      POSTGRES_USER: kinonit
+      POSTGRES_PASSWORD: kinonit   # dev-only; совпадает с tools/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - kinonit_pgdata:/var/lib/postgresql/data
+      # папка для дампов: положите *.dump сюда — он будет виден внутри
+      # контейнера в /dumps (см. docs/load_dump.md)
+      - ./dumps:/dumps:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kinonit -d kinonit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  kinonit_pgdata:

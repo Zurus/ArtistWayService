@@ -40,8 +40,8 @@ class LoadCrawlTest {
         ds.setPassword("");
         c = ds.getConnection();
         c.setAutoCommit(false);
-        // миграция — та, что применится к Postgres (H2-кавычки для cast
-        // добавляет сам applyMigration по product name)
+        // миграция — ровно та, что применится к Postgres (Q28: кавычки
+        // "cast"/"key"/"value" в самом SQL, работают в обоих диалектах)
         LoadCrawl.applyMigration(c, Path.of("../server/migrations/0001_init.sql"));
         c.commit();
     }

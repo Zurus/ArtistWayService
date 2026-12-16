@@ -35,6 +35,10 @@
   `media/` (постеры/портреты).
 - **Ранбук запуска краулера** (bulk-скрипт: команды, resume, ошибки):
   `docs/crawl_runbook.md`.
+- **БД и загрузка** (подъём Postgres: docker-compose/нативно;
+  `validate` → `load --migrate`; дамп pg_dump/pg_restore; типовые
+  ошибки): **`docs/load_dump.md`** (Q29). Postgres для dev —
+  `docker-compose.yml` (корень репо) или нативная установка.
 
 ## Запуск TMDB-краулера (bulk-скрипт)
 

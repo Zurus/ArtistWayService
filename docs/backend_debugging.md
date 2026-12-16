@@ -146,6 +146,9 @@
 сервера → БД kinonit существует → CREATE/INSERT/SELECT/DROP
 `_smoke_b0`); Env-парсер + 8 тестов; сборка `./mvnw -s
 .mvn/settings.xml -pl etl package` (JDK 21 — C:\tools\jdk-21).
+**Добавлено (2026-12-16, Q29):** `docker-compose.yml` (корень репо) —
+готовый Postgres 16 (kinonit/kinonit/5432, volume, healthcheck;
+нативная установка — альтернатива). Полная инструкция: **docs/load_dump.md**.
 *Приёмка: проверка подключения проходит, БД kinonit существует,
 смоук-таблица создаётся и удаляется.*
 
@@ -155,7 +158,13 @@
 TMDB (`fixtures/tmdb_responses/`: credits id=683578, person
 id=2283). Решения Q22 (без FK; `tmdb_raw.media_type` NOT NULL
 DEFAULT ''; идемпотентность). Применить к чистой локальной БД:
-`psql -v ON_ERROR_STOP=1 -f server/migrations/0001_init.sql`.
+`psql -v ON_ERROR_STOP=1 -f server/migrations/0001_init.sql` (или
+`load --migrate server\migrations\0001_init.sql …`).
+**Исправлено (2026-12-16, Q28):** кавычки `"cast"`/`"key"`/`"value"`
+теперь В САМОМ файле миграции (CAST/KEY/VALUE — зарезервированные
+слова в Postgres И в H2; старая версия падала на настоящем PG,
+кавычки добавлял H2-шим в Java). Шим удалён; файл теперь «как есть»
+в psql и в `load --migrate`. Проверено H2-тестами (52 зелёные).
 *Приёмка: применение к чистой БД (идемпотентно); все таблицы/индексы
 на месте; реальные фикстуры TMDB из `fixtures/tmdb_responses/`
 (credits, person) вставляются в cast/persons/titles.*

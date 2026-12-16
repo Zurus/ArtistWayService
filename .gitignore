@@ -16,6 +16,7 @@ tools/.env
 # скачанные медиа (posters/, commons/)
 data/
 media/
+dumps/
 
 # maven-shade артефакт
 etl/dependency-reduced-pom.xml

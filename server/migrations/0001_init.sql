@@ -18,9 +18,9 @@
 -- Двойной диалект (Q25, Q27): тексты написаны так, чтобы применяться как к
 -- Postgres (15+), так и к H2 в PostgreSQL-режиме (тесты B2c/B4):
 --   TEXT ARRAY (вместо TEXT[]), TIMESTAMP WITH TIME ZONE (вместо TIMESTAMPTZ);
---   H2-зарезервированные идентификаторы (таблица cast, колонки key/value)
---   в DDL без кавычек — для H2 applyMigration (LoadCrawl --migrate)
---   добавляет кавычки автоматически.
+--   CAST/KEY/VALUE — зарезервированные слова в Postgres и H2 одновременно:
+--   кавычки ("cast", "key", "value") обязательны и работают в обоих
+--   диалектах одинаково (Q28).
 
 -- ============================================================ persons ====
 CREATE TABLE IF NOT EXISTS persons (
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS titles (
 -- ====================================================== cast (рёбра) =====
 -- credit_id — UUID TMDB (стабильный, переиспользуется между запросами).
 -- "order" — позиция в титрах (ключевое слово SQL → кавычки).
-CREATE TABLE IF NOT EXISTS cast (
+CREATE TABLE IF NOT EXISTS "cast" (
     credit_id  TEXT    NOT NULL,
     person_id  INTEGER NOT NULL,
     title_id   INTEGER NOT NULL,
@@ -78,8 +78,8 @@ CREATE TABLE IF NOT EXISTS cast (
     "order"    INTEGER,
     CONSTRAINT cast_pkey PRIMARY KEY (credit_id)
 );
-CREATE INDEX IF NOT EXISTS cast_person_idx        ON cast (person_id);
-CREATE INDEX IF NOT EXISTS cast_title_idx         ON cast (title_id, media_type);
+CREATE INDEX IF NOT EXISTS cast_person_idx        ON "cast" (person_id);
+CREATE INDEX IF NOT EXISTS cast_title_idx         ON "cast" (title_id, media_type);
 
 -- ====================================================== crew (максимум) ==
 -- В граф пар не входит (Q-решение: пары только по cast); «по максимуму».
@@ -139,10 +139,10 @@ CREATE TABLE IF NOT EXISTS tmdb_raw (
 -- ======================================================== sync_meta ======
 -- Контрольные точки инкремента (страница / max id / change keys).
 CREATE TABLE IF NOT EXISTS sync_meta (
-    key        TEXT NOT NULL,
-    value      TEXT,
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
-    CONSTRAINT sync_meta_pkey PRIMARY KEY (key)
+    "key"        TEXT NOT NULL,
+    "value"      TEXT,
+    updated_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT sync_meta_pkey PRIMARY KEY ("key")
 );
 
 -- ====================================================== pairs_cache ======

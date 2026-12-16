@@ -37,6 +37,12 @@ CREATE DATABASE kinonit OWNER kinonit;
 (или свои имена/пароль — тогда впиши их в `tools/.env`, шаг 3).
 Ничего внутрь НЕ создавать — таблицы применит сессия Б (задача B1).
 
+**Альтернатива (Q29, 2026-12-16):** если на машине есть Docker —
+`docker compose up -d` в корне репо поднимает готовый Postgres 16
+(`kinonit`/`kinonit`/`5432`, volume). Тогда шаги с installer'ом и
+CREATE USER не нужны. Полная инструкция (включая дамп pg_dump):
+**docs/load_dump.md**.
+
 ## 3. Один раз: `tools/.env` — НУЖЕН СЕЙЧАС (только ключ TMDB)
 
 В папке `tools/` этого репо: скопировать `.env.example` → `.env`, вписать:
