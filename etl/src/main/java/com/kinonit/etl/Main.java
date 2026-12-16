@@ -11,7 +11,8 @@ import java.util.Arrays;
  *       CREATE/DROP (класс {@link com.kinonit.etl.db.CheckDb});</li>
  *   <li>{@code crawl} — B2: TMDB → JSONL (CrawlTmdb);</li>
  *   <li>{@code validate} — B2b: проверка JSONL-файла (ValidateCrawl);</li>
- *   <li>{@code load} — B2c: JSONL → Postgres (LoadCrawl).</li>
+ *   <li>{@code load} — B2c: JSONL → Postgres (LoadCrawl);</li>
+ *   <li>{@code findpair} — B3: найти пару в графе (PairEngine/FindPair).</li>
  * </ul>
  * Каждая подкоманда — отдельный main-класс (можно запускать из IDE);
  * диспетчер нужен для единого {@code java -jar etl/target/etl.jar …} (Q20).
@@ -35,6 +36,8 @@ public final class Main {
                 com.kinonit.etl.validate.ValidateCrawl.main(Arrays.copyOfRange(args, 1, args.length));
             case "load" ->
                 com.kinonit.etl.load.LoadCrawl.main(Arrays.copyOfRange(args, 1, args.length));
+            case "findpair" ->
+                com.kinonit.etl.pair.FindPair.main(Arrays.copyOfRange(args, 1, args.length));
             default -> {
                 System.err.println("Неизвестная подкоманда: " + args[0]);
                 usage();
@@ -51,6 +54,7 @@ public final class Main {
                   crawl     TMDB → JSONL-файл (B2)
                   validate  проверка JSONL-файла краула (B2b): формат, дубли, сверка с .ids/.ckpt.json
                   load      JSONL → БД (B2c): MERGE-upserts в titles/persons/cast/crew/tmdb_raw
+                  findpair  найти пару в графе (B3): d=2/3, D20, exclude, attempts
                 """);
     }
 }

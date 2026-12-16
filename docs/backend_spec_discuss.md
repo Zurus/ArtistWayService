@@ -956,3 +956,27 @@ persons 36111, cast 11207, crew 39060, tmdb_raw 210, skipped 0;
 - `dumps/` — в `.gitignore` (bulk-дампы — гигабайты).
 
 ### (следующие вопросы — ниже, по мере обсуждения)
+
+## Q30: B3 — Pair Engine (SQL) — решения
+_2026-12-16, сессия B (B3)._
+
+### Q30.1: Конвенция d — число тайтлов в пути
+- Банк (fixtures/pairs_bank_v1.json, bank_spec.md §1): d — ЧИСЛО ТАЙТЛОВ в пути, |p| = 2d−1.
+- d=2 → путь [T1, X, T2] (3 elem): A и B через общего ко-актёра X.
+- d=3 → путь [T1, X, T2, Y, T3] (5 elem): A — T1 — X — T2 — Y — T3 — B.
+- Алгоритм d=3 (как find_d3_path в generate_pair_bank.py): X — ко-актёр A, Y — ко-актёр B, T2 — фильм с X и Y.
+
+### Q30.2: D20 — только movie
+- Правило D20 (из app): тайтлы с release_date > today не участвуют в пути.
+- В app: ActorRepositoryImpl.getActorMovies — только movie (TV — детали фазы 3).
+- В PairEngine: D20-фильтр на titles (release_date IS NULL OR release_date <= today).
+- TV не участвует в поиске пар (пока; фаза 3).
+
+### Q30.3: Случайный выбор — ORDER BY id OFFSET mod(random(), N)
+- Без ORDER BY random() (медленно на 30–50 млн рёбер).
+- Count + OFFSET — 2 запроса на findPair (быстро).
+
+### Q30.4: Parity — на dev-subset / bulk (не на смоуке)
+- Смоук (199 фильмов) — репетиция; большинство путей вне данных.
+- Приёмка ≥95% — на dev-subset (500–1000 фильмов, 20 персон пула).
+- Тест bankParityOnSmoke — проверяет, что концы в графе (не 100% путей).

@@ -393,3 +393,11 @@ Debian 12 + Docker; Postgres на VPS; схема + данные — из фай
 пользователя создать по tools/.env.example; сам Postgres создаёт
 пользователь). Вперёд — с B0.
 ```
+
+## B3: Pair Engine (SQL)
+✅ **Сделано** (2026-12-16):
+- `PairEngine.java`: d=2 ([T1,X,T2]), d=3 ([T1,X,T2,Y,T3]), D20 (Q30.2), exclude, no_pair, nextCandidates.
+- `FindPair.java`: CLI (findpair) — оффлайн-проверка движка (приёмка B3).
+- 12 тестов (PairEngineTest): d=2, d=3, D20, exclude, no_pair, nextCandidates, parity на смоуке.
+- Q30: конвенция d (число тайтлов), D20 только movie, OFFSET-выбор, parity на dev-subset/bulk.
+- **Next**: B3 acceptance — parity ≥95% на dev-subset (когда user сгенерит dev_subset.jsonl).
